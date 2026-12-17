@@ -1,0 +1,100 @@
+rules_version = '2';
+// IITegrals v2 Firestore rules.
+// Approximation notes:
+// - Admin claim: a signed-in user may create admins/{their uid} only while
+//   setup/state.adminClaimed != true. Rules cannot atomically create the
+//   admins doc AND flip the flag in one check without a transaction-aware
+//   getAfter() dance; we use getAfter() so the claim must, in the same
+//   batch/transaction, set setup/state.adminClaimed = true. This still has
+//   a theoretical race if two users claim in the same instant before either
+//   commits — first commit wins, the second then sees adminClaimed=true and
+//   is denied. Verify admins collection after first claim and delete extras.
+// - Phase advancement by non-admin clients (advance() when a timer expires)
+//   would need contest writes, which are admin-only below. So in Firebase
+//   mode the admin's client must be open to drive phases, OR relax the
+//   contests update rule to allow any signed-in user to update only when
+//   resource.data.phaseEndsAt < request.time. That relaxed variant is
+//   sketched in README "Known limitations" — not enabled by default because
+//   it lets a malicious client forge scores. Prefer a Cloud Function later.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function adminNotClaimed() {
+      return !exists(/databases/$(database)/documents/setup/state) ||
+        get(/databases/$(database)/documents/setup/state).data.get('adminClaimed', false) != true;
+    }
+
+    // Users: readable by all signed-in (leaderboards / league), writable only own doc.
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid;
+      allow delete: if isAdmin();
+    }
+
+    // Admins: readable by signed-in (UI checks), created via claim flow or by an admin.
+    match /admins/{uid} {
+      allow read: if signedIn();
+      allow create: if isAdmin() ||
+        (signedIn() && request.auth.uid == uid && adminNotClaimed() &&
+         getAfter(/databases/$(database)/documents/setup/state).data.adminClaimed == true);
+      allow update, delete: if isAdmin();
+    }
+
+    // Setup singleton: readable; writable by admin, or by claimant flipping the flag.
+    match /setup/{doc} {
+      allow read: if signedIn();
+      allow create, update: if isAdmin() ||
+        (signedIn() && adminNotClaimed() &&
+         request.resource.data.adminClaimed == true);
+      allow delete: if isAdmin();
+    }
+
+    // Contests: read all signed-in; write admin only (state machine driver).
+    match /contests/{contestId} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
+
+      // Players: read all; a player creates/updates only their own doc.
+      // NOTE: score fields live here and are written by the advancing
+      // (admin) client; own-doc update also lets a player join. A cheater
+      // could inflate their own score doc — accepted for a friends' league;
+      // harden with a Cloud Function / field-level rules before prizes.
+      match /players/{uid} {
+        allow read: if signedIn();
+        allow create, update: if signedIn() && (request.auth.uid == uid || isAdmin());
+        allow delete: if isAdmin();
+      }
+
+      // Answers: create own only, never update/delete (one shot per question).
+      // Doc id convention: {round}_{questionIndex}_{uid}
+      match /answers/{answerId} {
+        allow read: if signedIn();
+        allow create: if signedIn() &&
+          request.resource.data.uid == request.auth.uid &&
+          answerId.matches('.*_' + request.auth.uid);
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    // Daily scores: read all; write own only.
+    match /daily/{date}/scores/{uid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == uid;
+      allow delete: if isAdmin();
+    }
+    match /daily/{date} {
+      allow read: if signedIn();
+      allow create, update: if isAdmin();
+    }
+
+    // Used-question registry: read all, admin write.
+    match /usedQuestions/{qid} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+  }
+}
