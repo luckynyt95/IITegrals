@@ -3,31 +3,28 @@
 
 export const QUESTION_TIME_MS = 90_000;
 export const SPEED_FULL_MS = 10_000;
-export const BASE_POINTS = 600;
-export const MAX_SPEED_BONUS = 400;
-export const MAX_STREAK_BONUS = 200;
+export const BASE_POINTS = 200;
+export const MAX_SPEED_BONUS = 800;
+export const MAX_POINTS = BASE_POINTS + MAX_SPEED_BONUS; // 1000
 
 /**
- * Score one answer.
- * correct: 600 base + speedBonus + streakBonus
- *   speedBonus: 400 if timeMs <= 10s, linear decay to 0 at 90s, 0 beyond.
- *   streak = streakBefore + 1
- *   streakBonus: streak >= 3 ? min(200, 50 * (streak - 2)) : 0
- * wrong / no answer: 0 points, streak resets to 0.
+ * Score one answer — Ronnie's rule, positive addition only:
+ * correct = 200 base + speed bonus (up to 800) = 1000 max per question.
+ *   speedBonus = 800 if answered within 10s,
+ *                then smoothly smaller, reaching 0 at 90s.
+ *   Totals: <=10s = 1000, 11s = 990, 50s = 600, 90s = 200.
+ * Wrong / no answer: 0 points, streak resets to 0. Never negative.
+ * Streaks add NO points (flame display + tie-break only).
  * @returns {{points:number, streak:number, speedBonus:number, streakBonus:number}}
  */
 export function scoreAnswer({ correct, timeMs = 0, streakBefore = 0 } = {}) {
   if (!correct) return { points: 0, streak: 0, speedBonus: 0, streakBonus: 0 };
-  const t = Math.max(0, Number(timeMs) || 0);
-  let speedBonus;
-  if (t <= SPEED_FULL_MS) speedBonus = MAX_SPEED_BONUS;
-  else if (t >= QUESTION_TIME_MS) speedBonus = 0;
-  else speedBonus = Math.round(
-    MAX_SPEED_BONUS * (QUESTION_TIME_MS - t) / (QUESTION_TIME_MS - SPEED_FULL_MS)
-  );
+  const tSec = Math.max(0, Number(timeMs) || 0) / 1000;
+  const speedBonus = tSec <= 10
+    ? MAX_SPEED_BONUS
+    : Math.max(0, Math.round(MAX_SPEED_BONUS - 10 * (tSec - 10)));
   const streak = (Number(streakBefore) || 0) + 1;
-  const streakBonus = streak >= 3 ? Math.min(MAX_STREAK_BONUS, 50 * (streak - 2)) : 0;
-  return { points: BASE_POINTS + speedBonus + streakBonus, streak, speedBonus, streakBonus };
+  return { points: BASE_POINTS + speedBonus, streak, speedBonus, streakBonus: 0 };
 }
 
 function accuracyOf(p) {

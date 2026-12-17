@@ -116,14 +116,14 @@ export default function Landing({ store, user, go }) {
       <section className="scoring card">
         <h2>How scoring works</h2>
         <div className="scoring-grid">
-          <div><b className="score-big">600</b><span>base points for a correct answer</span></div>
-          <div><b className="score-big">+400</b><span>speed bonus — full marks if you answer within 10 seconds, then it decays</span></div>
-          <div><b className="score-big">🔥</b><span>streak bonus grows with every correct answer in a row</span></div>
+          <div><b className="score-big">200</b><span>base points for every correct answer</span></div>
+          <div><b className="score-big">+800</b><span>speed bonus on top — full bonus within 10 seconds, 1,000 max per question</span></div>
+          <div><b className="score-big">🔥</b><span>streak flame for correct answers in a row — pride and tie-breaks, no extra points</span></div>
           <div><b className="score-big">0</b><span>for a wrong answer. No negative marking — take the shot.</span></div>
         </div>
         <p className="scoring-note">
           <b>Every correct answer scores</b> — nobody is knocked out by someone else
-          answering first. Faster answers simply earn a bigger speed bonus.
+          answering first. Faster answers simply earn more points.
           After every question we highlight the three fastest correct answers,
           ranks jump live, and you always see exactly how far you are from the
           player above you. Earn <b>XP</b> and <b>coins</b> for your hostel in every mode.

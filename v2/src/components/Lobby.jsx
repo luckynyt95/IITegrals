@@ -53,7 +53,7 @@ export default function Lobby({ store, user, go }) {
         <div>
           <p className="eyebrow">LIVE BATTLES</p>
           <h1>Contest lobby</h1>
-          <p className="muted">Round 1 open to all → top 16 → top 8 final. 90 seconds a question. Every correct answer scores — faster answers earn more.</p>
+          <p className="muted">Round 1 open to all → top 16 → top 8 final. 90 seconds a question. 200 base + up to 800 speed bonus = 1,000 max. Every correct answer scores.</p>
         </div>
         <button className="btn btn-ghost" onClick={load}>↻ Refresh</button>
       </header>

@@ -33,9 +33,11 @@ npm run build   # production build
 - **Daily**: 10 date-seeded questions (same for everyone), async, daily board.
 - **Weekly / monthly XP** leaderboards; **team league** = sum of each
   hostel/team's top-5 members' weekly XP. **Practice**: solo questions.
-- **Score**: correct = 600 + speed bonus (400 if ≤10s, linear to 0 at 90s)
-  + streak bonus (from streak 3, +50/step, cap 200). Wrong/none = 0, streak
-  resets. Ties: total time → max streak → accuracy → join order.
+- **Score**: correct = 200 base + up to 800 speed bonus = 1000 max per
+  question (full bonus within 10s, bonus smoothly smaller after, 0 at 90s;
+  totals 11s = 990, 50s = 600, 90s = 200). Wrong/none = 0, streak resets,
+  streaks add no points. Never negative. Ties: total time → max streak →
+  accuracy → join order.
 - **Coins**: 1000/700/500/300 (4–8)/150 (9–16)/50 participation.
   XP = score/10 + coins.
 
@@ -126,5 +128,3 @@ DESIGN.md              scoring, leaderboards, engagement, architecture
 - **Admin claim race**: rules make the first claim win; two simultaneous
   claims could both pass the pre-check — verify `admins` after claiming.
 - Demo mode is single-browser: bots, not people; clearing site data wipes it.
-
-<!-- v2.0.1 deploy -->

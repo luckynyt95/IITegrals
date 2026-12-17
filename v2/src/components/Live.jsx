@@ -387,7 +387,7 @@ export default function Live({ store, user, contestId, go }) {
                 <p className="question-hint">
                   {spectating ? 'Spectating — options are locked.'
                     : answered ? 'Answer locked. Standings update at reveal…'
-                    : '600 base + up to 400 speed (full ≤10s) + streak bonus. Wrong = 0.'}
+                    : '200 base + up to 800 speed bonus = 1,000 max. Full bonus ≤10s. Wrong = 0.'}
                 </p>
               )}
 

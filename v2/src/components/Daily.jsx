@@ -70,7 +70,7 @@ export default function Daily({ store, user, go }) {
         <div>
           <p className="eyebrow">DAILY CHALLENGE{daily.date ? ` · ${daily.date}` : ''}</p>
           <h1>Today&apos;s 10 integrals</h1>
-          <p className="muted">Same set for everyone. Speed counts — 600 base + up to 400 speed + streak bonus.</p>
+          <p className="muted">Same set for everyone. 200 base + up to 800 speed bonus = 1,000 max — full bonus within 10s. Wrong = 0.</p>
         </div>
       </header>
       <ErrorNote error={error} />
@@ -93,7 +93,7 @@ export default function Daily({ store, user, go }) {
             </div>
             <div className={`daily-timer${elapsed > 30000 ? ' slow' : ''}`}>
               {(elapsed / 1000).toFixed(1)}s
-              <small>{elapsed <= 10000 ? 'full speed bonus zone ⚡' : 'speed bonus decaying'}</small>
+              <small>{elapsed <= 10000 ? 'full speed bonus zone ⚡' : '200 base + speed bonus'}</small>
             </div>
           </div>
           <div className="question-tex"><Tex latex={q.latex} plain={q.plain} /></div>

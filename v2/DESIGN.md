@@ -24,26 +24,26 @@ monthly XP leaderboards**, **team league** (hostel/team picked at signup),
 speed and nerve are the skill being measured, not risk aversion.
 
 ```
-correct:  points = 600 (base) + speedBonus + streakBonus
-          speedBonus  = 400                     if timeMs ≤ 10s
-                      = 400 · (90s − t)/(80s)   linear decay, 10s < t < 90s
-                      = 0                       if t ≥ 90s
-          streak      = streakBefore + 1
-          streakBonus = streak ≥ 3 ? min(200, 50·(streak − 2)) : 0
-wrong / no answer: 0 points, streak resets to 0
+correct:  points = 200 (base) + speedBonus        = 1000 max per question
+          speedBonus = 800                          if answered within 10s
+                     = smoothly smaller after 10s, reaching 0 at 90s
+          totals: ≤10s = 1000 · 11s = 990 · 50s = 600 · 90s = 200
+wrong / no answer: 0 points, streak resets to 0. Never negative.
+Streaks add no points — flame display and tie-breaks only.
 ```
 
 Design choices, and why:
 
-- **600 base** means a correct-but-slow answer still beats a fast guess that
-  misses, and keeps late-round comebacks mathematically alive.
-- **10s full-speed window**: the "I saw the trick instantly" reward. WAVE-style
-  shows live on recognition speed; the first 10 seconds is where an
-  integration trick is either seen or not.
-- **Linear decay to 90s** (not exponential): players can *feel* the cost of
-  dithering — every 2 seconds costs ~10 points — which keeps tension legible.
-- **Streak bonus from 3, capped at 200**: rewards consistency without letting
-  a hot streak snowball out of reach. Max per question = 600+400+200 = 1200.
+- **200 base + up to 800 speed bonus**: every correct answer earns, and
+  seeing the trick fast earns the most. Positive addition only — points are
+  built up, never taken away.
+- **10s full-bonus window**: the "I saw the trick instantly" reward. The
+  first 10 seconds is where an integration trick is either seen or not.
+- **Smooth bonus after 10s**: the bonus gets smaller the longer you take,
+  reaching 0 at 90s, so a correct answer at the buzzer still earns its
+  200 base.
+- **Streak flame, no streak points**: consistency shows as fire and breaks
+  ties, but the score stays purely accuracy + speed.
 - **No negative marking**: with 4 options and elimination cuts, negative
   marking makes the bottom half stop answering. Zero + streak reset is
   punishment enough, and everyone keeps tapping till the last question.
@@ -193,21 +193,21 @@ for everyone that day) and don't consume the contest pool.
   "questionEndsAt": 1766000090000, "phaseEndsAt": 1766000102000,
   "breakEndsAt": null, "myPick": 1, "demo": false,
   "players": [
-    { "uid": "u_ronnie", "name": "Ronnie", "team": "Hostel 5", "score": 6420,
-      "xp": 642, "streak": 4, "maxStreak": 5, "rank": 1, "alive": true,
-      "answered": true, "correct": true, "lastGain": 1150,
+    { "uid": "u_ronnie", "name": "Ronnie", "team": "Hostel 5", "score": 8420,
+      "xp": 842, "streak": 4, "maxStreak": 5, "rank": 1, "alive": true,
+      "answered": true, "correct": true, "lastGain": 950,
       "totalTimeMs": 213000, "percentile": 100 },
-    { "uid": "u_aarav", "name": "Aarav S.", "team": "Hostel 2", "score": 6405,
-      "xp": 641, "streak": 2, "maxStreak": 6, "rank": 2, "alive": true,
-      "answered": true, "correct": true, "lastGain": 980,
+    { "uid": "u_aarav", "name": "Aarav S.", "team": "Hostel 2", "score": 8405,
+      "xp": 841, "streak": 2, "maxStreak": 6, "rank": 2, "alive": true,
+      "answered": true, "correct": true, "lastGain": 880,
       "totalTimeMs": 198500, "percentile": 96 }
   ],
   "reveal": {
     "answer": 1,
     "trick": "King x->2-x: the two forms sum to 1, so 2I = 2, I = 1.",
-    "fastest": [ { "name": "Ronnie", "timeMs": 4200, "gain": 1150 } ],
+    "fastest": [ { "name": "Ronnie", "timeMs": 4200, "gain": 950 } ],
     "standings": [ { "uid": "u_ronnie", "name": "Ronnie", "team": "Hostel 5",
-                     "score": 6420, "rank": 1, "streak": 4, "lastGain": 1150,
+                     "score": 6420, "rank": 1, "streak": 4, "lastGain": 950,
                      "alive": true, "percentile": 100 } ]
   },
   "podium": null
@@ -221,14 +221,12 @@ Note the answer appears **only** inside `reveal`, never in `question`.
 ```js
 export function scoreAnswer({ correct, timeMs = 0, streakBefore = 0 } = {}) {
   if (!correct) return { points: 0, streak: 0, speedBonus: 0, streakBonus: 0 };
-  const t = Math.max(0, Number(timeMs) || 0);
-  let speedBonus;
-  if (t <= 10_000) speedBonus = 400;
-  else if (t >= 90_000) speedBonus = 0;
-  else speedBonus = Math.round(400 * (90_000 - t) / 80_000);
+  const tSec = Math.max(0, Number(timeMs) || 0) / 1000;
+  const speedBonus = tSec <= 10
+    ? 800
+    : Math.max(0, Math.round(800 - 10 * (tSec - 10)));
   const streak = (Number(streakBefore) || 0) + 1;
-  const streakBonus = streak >= 3 ? Math.min(200, 50 * (streak - 2)) : 0;
-  return { points: 600 + speedBonus + streakBonus, streak, speedBonus, streakBonus };
+  return { points: 200 + speedBonus, streak, speedBonus, streakBonus: 0 };
 }
 
 export function rankPlayers(players = []) {

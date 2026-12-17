@@ -126,7 +126,7 @@ export default function Practice({ store, go }) {
           )}
           {!revealed && (
             <p className="question-hint">
-              In a live battle this is worth 600 + up to 400 speed (full ≤10s) + streak bonus.
+              In a live battle: 200 base + up to 800 speed bonus = 1,000 max. Full bonus ≤10s. Wrong = 0.
               <button className="link-btn" onClick={next}>Skip →</button>
             </p>
           )}

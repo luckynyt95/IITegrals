@@ -2,7 +2,7 @@
 // Persistence: localStorage (in-memory shim when unavailable, e.g. Node).
 // Opponents are bots; timers are shortened (question 15s / reveal 6s /
 // break 10s) but scoring uses the real elapsed timeMs via scoring.js, so
-// speed bonuses are generous in demo — that is intentional and documented.
+// points are generous in demo (short timers, real elapsed scoring) — intentional.
 //
 // SECURITY NOTE: demo passwords are stored with a trivial hash purely so
 // they are not plaintext in localStorage. This is NOT secure and must never

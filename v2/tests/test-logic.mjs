@@ -5,18 +5,18 @@ import { scoreAnswer, rankPlayers, coinsForRank, nudgeFor } from '../src/lib/sco
 let n = 0;
 const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); n++; console.log('ok -', msg); };
 
-// --- scoreAnswer ---
-eq(scoreAnswer({ correct: true, timeMs: 5_000, streakBefore: 0 }).points, 1000, 'fast correct <=10s = 600+400');
-eq(scoreAnswer({ correct: true, timeMs: 10_000, streakBefore: 0 }).points, 1000, 'exactly 10s still full speed bonus');
-eq(scoreAnswer({ correct: true, timeMs: 50_000, streakBefore: 0 }).points, 800, 'decay midpoint 50s = 600+200');
-eq(scoreAnswer({ correct: true, timeMs: 90_000, streakBefore: 0 }).points, 600, '90s = base only');
-eq(scoreAnswer({ correct: true, timeMs: 120_000, streakBefore: 0 }).points, 600, 'beyond 90s speed bonus stays 0');
+// --- scoreAnswer (Ronnie's rule: 200 base + up to 800 speed bonus = 1000 max) ---
+eq(scoreAnswer({ correct: true, timeMs: 5_000, streakBefore: 0 }).points, 1000, 'correct 5s = 200 base + 800 bonus = 1000 max');
+eq(scoreAnswer({ correct: true, timeMs: 10_000, streakBefore: 0 }).points, 1000, 'exactly 10s = 1000');
+eq(scoreAnswer({ correct: true, timeMs: 11_000, streakBefore: 0 }).points, 990, '11s = 200 base + 790 bonus = 990');
+eq(scoreAnswer({ correct: true, timeMs: 50_000, streakBefore: 0 }).points, 600, '50s = 200 base + 400 bonus = 600');
+eq(scoreAnswer({ correct: true, timeMs: 90_000, streakBefore: 0 }).points, 200, '90s = 200 base + 0 bonus = 200');
+eq(scoreAnswer({ correct: true, timeMs: 120_000, streakBefore: 0 }).points, 200, 'beyond 90s = 200 base, bonus 0, never negative');
 eq(scoreAnswer({ correct: false, timeMs: 3_000, streakBefore: 5 }), { points: 0, streak: 0, speedBonus: 0, streakBonus: 0 }, 'wrong = 0, streak reset');
 eq(scoreAnswer({ correct: false, timeMs: 90_000, streakBefore: 0 }).points, 0, 'no answer = 0');
-eq(scoreAnswer({ correct: true, timeMs: 5_000, streakBefore: 1 }).streakBonus, 0, 'streak 2: no streak bonus yet');
-eq(scoreAnswer({ correct: true, timeMs: 5_000, streakBefore: 2 }), { points: 1050, streak: 3, speedBonus: 400, streakBonus: 50 }, 'streak 3: +50');
-eq(scoreAnswer({ correct: true, timeMs: 5_000, streakBefore: 5 }).streakBonus, 200, 'streak 6: bonus reaches cap 200');
-eq(scoreAnswer({ correct: true, timeMs: 5_000, streakBefore: 20 }).points, 1200, 'streak bonus capped at 200 (max total 1200)');
+eq(scoreAnswer({ correct: true, timeMs: 5_000, streakBefore: 2 }), { points: 1000, streak: 3, speedBonus: 800, streakBonus: 0 }, 'streak 3 adds no points');
+eq(scoreAnswer({ correct: true, timeMs: 5_000, streakBefore: 20 }).points, 1000, 'long streak still max 1000, no streak points');
+eq(scoreAnswer({ correct: true, timeMs: 50_000, streakBefore: 9 }).points, 600, 'streak adds no points to base + bonus');
 
 // --- rankPlayers tie-breaks ---
 const P = (uid, o) => ({ uid, score: 0, totalTimeMs: 0, maxStreak: 0, accuracy: 0, joinOrder: 0, ...o });

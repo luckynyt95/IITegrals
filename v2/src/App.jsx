@@ -251,7 +251,7 @@ export default function App() {
         <span className="logo-mark small-mark" aria-hidden="true">∫</span>
         <p>
           IITegrals — live integration battles at IIT Bombay.
-          Every correct answer scores: 600 base + up to 400 speed bonus + streak bonus. Faster answers earn more.
+          Every correct answer scores: 200 base + up to 800 speed bonus = 1,000 max (full bonus within 10 seconds). Wrong = 0.
         </p>
       </footer>
     </div>
