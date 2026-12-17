@@ -5,16 +5,32 @@ integer answers, 90 seconds each, 4 options, one locked pick.
 
 **Format:** Round 1 — unlimited players, 10 questions → top 16.
 5-minute break. Round 2 — 10 questions → top 8. 5-minute break.
-Round 3 — 5 manipulative questions → podium (top 3) + rating points (top 8).
+Round 3 — 5 manipulative questions → podium (top 3). Top 30 gain rating;
+losses start only after rank 30.
 Leaderboard is shown after every question (reveal phase with answer + solution sketch).
 
 **Scoring:** correct in ≤10s = 100 points; then `max(20, round(100 − (t−10)))`
 (so 50s = 60, 90s = 20). Wrong pick or no pick = 0. Ties break by lower total
 answer time, then earlier join.
 
-**Ratings (Codeforces-style):** everyone starts at 1200 (Newbie). Top 8 of a
-rated contest gain **+80 / +60 / +45 / +35 / +28 / +22 / +16 / +10**; everyone
-else gains 0. Badges: Newbie <1300 (grey), Pupil 1300+ (green),
+**Ratings (Codeforces-style):** everyone starts at 1200 (Newbie). Rating
+delta is **one smooth monotonic curve by final rank** — log-interpolated
+(in log(rank)) through anchors, no bands, no jumps (biggest step 16 between
+1st and 2nd, then 1–3 per rank):
+
+| Rank | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 12 | 16 | 20 | 24 | 30 | 31 | 40 | 60 | 100 | 200 | 500+ |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Δ | +80 | +64 | +52 | +43 | +36 | +30 | +25 | +21 | +14 | +10 | +7 | +5 | +2 | −1 | −8 | −16 | −24 | −32 | −40 |
+
+In between, e.g. 9th +19, 10th +17, 14th +12, 18th +8, 28th +3, 35th −4,
+50th −12, 80th −21, 150th −29. Top 30 always gain, rank 31+ always loses
+(in a field of 30 or fewer, nobody loses). A small field-strength adjustment
+— `clamp(round((avgOpponentRating − playerRating)/25), −10, +10)` using
+pre-contest ratings — is added, so beating a stronger field gains more and
+losing to one costs less; sign is clamped (rank ≤30 delta ≥ +1, rank >30
+delta ≤ −1). Rating floor is **800** (a loss at the floor is softened).
+Demo and practice never change rating.
+Badges: Newbie <1300 (grey), Pupil 1300+ (green),
 Specialist 1500+ (cyan), Expert 1700+ (blue), Candidate Master 1900+ (violet),
 Master 2100+ (orange), Grandmaster 2400+ (red).
 

@@ -74,7 +74,43 @@ function scoreFor(elapsedSec){
   if(elapsedSec<=10)return 100;
   return Math.max(20,Math.round(100-(elapsedSec-10)));
 }
-const RATING_POINTS=[80,60,45,35,28,22,16,10];
+const RATING_FLOOR=800;
+// Rating delta by final rank: ONE smooth monotonic curve, log-interpolated
+// (in log(rank)) through anchor points, rounded half away from zero.
+// Top 30 always positive, rank 31+ always negative, beyond 500 = -40.
+// No band jumps: biggest step is 16 at the very top (1st->2nd), tapering
+// to 1-3 per rank after that. In a field of <=30 nobody loses.
+const RATING_ANCHORS=[[1,80],[2,64],[3,52],[4,43],[5,36],[6,30],[7,25],
+  [8,21],[12,14],[16,10],[20,7],[24,5],[30,2],[31,-1],[40,-8],[60,-16],
+  [100,-24],[200,-32],[500,-40]];
+function ratingBaseFor(rank){
+  if(rank<=1)return 80;
+  if(rank>=500)return -40;
+  for(let i=0;i<RATING_ANCHORS.length-1;i++){
+    const[x1,y1]=RATING_ANCHORS[i],[x2,y2]=RATING_ANCHORS[i+1];
+    if(rank>=x1&&rank<=x2){
+      const f=(Math.log(rank)-Math.log(x1))/(Math.log(x2)-Math.log(x1));
+      const v=y1+f*(y2-y1);
+      return Math.sign(v)*Math.round(Math.abs(v));
+    }
+  }
+  return -40;
+}
+// Field-strength adjustment: compares pre-contest rating with the average
+// of all other participants; beating a stronger field gains more / loses
+// less. Small (±10 max) and sign-clamped: rank<=30 delta>=+1, rank>30 <=-1.
+function ratingDeltaFor(rank,elimRound,playerRating,avgOpponentRating){
+  const adj=Math.max(-10,Math.min(10,
+    Math.round((avgOpponentRating-playerRating)/25)));
+  let delta=ratingBaseFor(rank)+adj;
+  if(rank<=30)delta=Math.max(1,delta);
+  else delta=Math.min(-1,delta);
+  return delta;
+}
+function applyRating(preRating,rawDelta){
+  const rating=Math.max(RATING_FLOOR,preRating+rawDelta);
+  return{rating,delta:rating-preRating}; // floor may soften a loss
+}
 
 // ---------------- contest engine ----------------
 function timings(c){
@@ -198,19 +234,26 @@ function materialize(c){
     const fin=finalStandings(c);
     c.finalResults=fin;
     if(!c.demo){
-      fin.slice(0,8).forEach((row,i)=>{
+      // Capture pre-contest ratings first so field-strength adjustment is
+      // computed against ratings as they were before this contest.
+      const pre={};
+      for(const row of fin){
         const u=db.users[row.userId];
-        if(u&&!row.isBot){
-          const pts=RATING_POINTS[i];
-          u.rating+=pts;
-          u.history.push({contestId:c.id,title:c.title,rank:row.rank,ratingDelta:pts,at:t});
-          row.ratingDelta=pts;
-        }
-      });
-      fin.slice(8).forEach(row=>{
+        if(u&&!row.isBot)pre[row.userId]=u.rating;
+      }
+      const ratedIds=Object.keys(pre);
+      const totalPre=ratedIds.reduce((s,id)=>s+pre[id],0);
+      for(const row of fin){
         const u=db.users[row.userId];
-        if(u&&!row.isBot)u.history.push({contestId:c.id,title:c.title,rank:row.rank,ratingDelta:0,at:t});
-      });
+        if(!u||row.isBot)continue;
+        const others=ratedIds.length-1;
+        const avgOpp=others>0?(totalPre-pre[row.userId])/others:pre[row.userId];
+        const raw=ratingDeltaFor(row.rank,row.elimRound,pre[row.userId],avgOpp);
+        const{rating:newRating,delta:applied}=applyRating(pre[row.userId],raw);
+        u.rating=newRating;
+        u.history.push({contestId:c.id,title:c.title,rank:row.rank,ratingDelta:applied,at:t});
+        row.ratingDelta=applied;
+      }
       // weekly recurrence
       if(c.recurring!==false){
         const nextStart=c.startAt+7*24*3600*1000;
@@ -462,5 +505,5 @@ async function main(){
   return server;
 }
 if(require.main===module)main();
-module.exports={main,handler,scoreFor,badge,RATING_POINTS,
+module.exports={main,handler,scoreFor,badge,RATING_FLOOR,RATING_ANCHORS,ratingBaseFor,ratingDeltaFor,applyRating,
   _test:{get db(){return db},loadDb,createContest,phaseAt,standings,finalStandings,eligibleIds}};

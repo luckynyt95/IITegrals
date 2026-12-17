@@ -68,9 +68,9 @@ async function viewHome(){
   <div class="grid">
     <div class="card"><h3>🥊 Round 1 — The Arena</h3><p>Unlimited players, 10 tough integrals, 90s each. Leaderboard after every question. Top 16 advance.</p></div>
     <div class="card"><h3>⚔️ Round 2 — The Cut</h3><p>16 warriors, 10 harder integrals. Five-minute breather before it starts. Top 8 advance.</p></div>
-    <div class="card"><h3>👑 Round 3 — The Final</h3><p>8 finalists, 5 manipulative integrals. Podium for top 3, rating points for all 8.</p></div>
+    <div class="card"><h3>👑 Round 3 — The Final</h3><p>8 finalists, 5 manipulative integrals. Podium for top 3. Top 30 gain rating — losses start only after rank 30.</p></div>
     <div class="card"><h3>🧮 Scoring</h3><p>Correct in ≤10s = <b>100</b>. Then it decays with time (20 at 90s). Wrong pick or no pick = 0. One pick, locked forever.</p></div>
-    <div class="card"><h3>🎖️ Ratings</h3><p>Start at 1200 Newbie. Top-8 finishes earn points: climb Pupil → Specialist → Expert → Master → Grandmaster.</p></div>
+    <div class="card"><h3>🎖️ Ratings</h3><p>Start at 1200 Newbie. Rating follows one smooth curve by final rank: +80 for 1st, +21 for 8th, +10 for 16th, +2 for 30th, then gently negative (−8 at 40th, −24 at 100th). No band jumps. Floor 800. Climb Pupil → Specialist → Expert → Master → Grandmaster.</p></div>
     <div class="card"><h3>♾️ Fresh questions</h3><p>Every integral is generated from 40+ manipulation families with new parameters, numerically verified, and never repeated.</p></div>
   </div>
   ${contests.length?`<div class="card"><h3>Contests</h3><table>
@@ -127,7 +127,7 @@ async function viewRatings(){
     <td><b>${r.rating}</b></td><td>${badgeHtml(r.badge)}</td><td>${r.contestsPlayed}</td></tr>`).join('')}
   </table>`:'<p class="mut">No players yet. Be the first legend.</p>'}
   <p class="mut" style="margin-top:14px">Badges: Newbie &lt;1300 · Pupil 1300+ · Specialist 1500+ · Expert 1700+ ·
-  Candidate Master 1900+ · Master 2100+ · Grandmaster 2400+. Top 8 of each weekly battle earn +80/+60/+45/+35/+28/+22/+16/+10.</p></div>`;
+  Candidate Master 1900+ · Master 2100+ · Grandmaster 2400+. Rating delta is one smooth curve by final rank (log-interpolated, no bands): 1st +80 · 2nd +64 · 3rd +52 · 5th +36 · 8th +21 · 12th +14 · 16th +10 · 20th +7 · 24th +5 · 30th +2 · 31st −1 · 40th −8 · 60th −16 · 100th −24 · 200th −32 · 500th+ −40. Top 30 always gain, rank 31+ always loses (field of 30 or fewer: nobody loses). A small field-strength adjustment (±10 max) rewards beating stronger fields and softens losses against them, never flipping the sign. Rating floor: 800. Demo &amp; practice never change rating.</p></div>`;
 }
 
 // ---------- profile ----------
@@ -143,7 +143,7 @@ async function viewProfile(){
   <div class="card"><h3>Contest history</h3>
   ${me.history.length?`<table><tr><th>Contest</th><th>Rank</th><th>Rating Δ</th><th>Date</th></tr>
     ${me.history.map(h=>`<tr><td>${esc(h.title)}</td><td>#${h.rank}</td>
-      <td>${h.ratingDelta>0?'+'+h.ratingDelta:h.ratingDelta}</td>
+      <td><b style="color:${h.ratingDelta>=0?'#2ee66b':'#ff5c5c'}">${h.ratingDelta>0?'+':''}${h.ratingDelta}</b></td>
       <td>${new Date(h.at).toLocaleDateString()}</td></tr>`).join('')}</table>`
     :'<p class="mut">No rated contests yet. Join the next battle!</p>'}
   </div>`;
@@ -331,7 +331,7 @@ function renderContest(c){
       return`<div class="pod ${cls}"><div class="medal">${medal}</div>
         <div class="name">${esc(r.username)}</div>
         <div>${r.score} pts</div>
-        ${r.ratingDelta?`<div class="badge" style="color:#2ee66b">+${r.ratingDelta} rating</div>`:''}
+        ${r.ratingDelta!=null?`<div class="badge" style="color:${r.ratingDelta>=0?'#2ee66b':'#ff5c5c'}">${r.ratingDelta>0?'+':''}${r.ratingDelta} rating</div>`:''}
       </div>`}).join('')}</div>
     <div class="card"><h3>Final standings</h3>
       <table><tr><th>#</th><th>Player</th><th>Score</th><th>Reached</th><th>Rating Δ</th></tr>
@@ -339,7 +339,7 @@ function renderContest(c){
         <td class="rank${r.rank<=3?r.rank:''}">${r.rank}</td>
         <td>${esc(r.username)}${r.isBot?' 🤖':''} ${r.badge?badgeHtml(r.badge,r.rating):''}</td>
         <td><b>${r.score}</b></td><td>Round ${r.elimRound}</td>
-        <td>${r.ratingDelta?'+'+r.ratingDelta:'—'}</td></tr>`).join('')}
+        <td>${r.ratingDelta!=null?`<b style="color:${r.ratingDelta>=0?'#2ee66b':'#ff5c5c'}">${r.ratingDelta>0?'+':''}${r.ratingDelta}</b>`:'—'}</td></tr>`).join('')}
       </table>
       <p class="center" style="margin-top:16px"><a class="btn" href="#/ratings">See global ratings</a>
       <a class="btn ghost" href="#/">Home</a></p></div>`;

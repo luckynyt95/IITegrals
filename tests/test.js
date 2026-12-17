@@ -37,6 +37,27 @@ async function main(){
   check('badge thresholds',srv.badge(1200).name==='Newbie'&&srv.badge(1500).name==='Specialist'
     &&srv.badge(2400).name==='Grandmaster');
 
+  console.log('== Rating curve / field adjustment / floor ==');
+  const rd=srv.ratingDeltaFor, rb=srv.ratingBaseFor;
+  check('anchor values exact',
+    srv.RATING_ANCHORS.every(([r,v])=>rb(r)===v)&&rb(501)===-40&&rb(5000)===-40);
+  check('sample interpolated values 9:+19 10:+17 14:+12 18:+8 28:+3 35:-4 50:-12 80:-21 150:-29',
+    [[9,19],[10,17],[14,12],[18,8],[28,3],[35,-4],[50,-12],[80,-21],[150,-29]]
+      .every(([r,v])=>rb(r)===v));
+  check('curve monotonic non-increasing (1..600); jump 16 at 1->2 tapering to <=3 after rank 8',
+    (()=>{let ok=true;for(let r=1;r<600;r++){const d=rb(r)-rb(r+1);
+      if(d<0)ok=false; if(r===1&&d!==16)ok=false; if(r>=8&&d>3)ok=false;}return ok;})());
+  check('sign rule: top 30 positive, 31+ negative (even vs extreme fields)',
+    [1,8,16,24,30].every(r=>rd(r,1,3000,800)>=1)&&
+    [31,40,100,500].every(r=>rd(r,1,800,3000)<=-1));
+  check('stronger field gains more / loses less (adj capped +10)',
+    rd(1,3,1200,1600)===90&&rd(40,1,1200,1600)===-1); // -8+10=+2, sign-clamped to -1
+  check('weaker field gains less / loses more (adj capped -10)',
+    rd(30,1,1600,1200)===1&&rd(40,1,1600,1200)===-18);
+  check('rating floor 800 softens loss',
+    srv.applyRating(805,-25).rating===800&&srv.applyRating(805,-25).delta===-5&&
+    srv.applyRating(800,-25).delta===0&&srv.applyRating(1200,80).rating===1280);
+
   console.log('== Full contest simulation (20 players) ==');
   process.env.PORT='0';
   const server=await srv.main();
@@ -151,9 +172,11 @@ async function main(){
   check('rated contest finishes and shows podium',fin.j.contest.phase==='finished'&&fin.j.contest.podium.length===3);
   const r2=await call('/api/ratings');
   const deltas=r2.j.ratings.map(r=>r.rating-1200).sort((a,b)=>b-a);
-  check('top 8 gained +80/+60/+45/+35/+28/+22/+16/+10, rest 0',
-    JSON.stringify(deltas)===JSON.stringify([80,60,45,35,28,22,16,10,0,0,0,0,0,0,0,0,0,0,0,0]),
+  check('rated deltas follow smooth curve ranks 1-20 (field <=30, nobody loses)',
+    JSON.stringify(deltas)===JSON.stringify(
+      Array.from({length:20},(_,i)=>srv.ratingBaseFor(i+1))),
     JSON.stringify(deltas));
+  check('no rating below floor 800',r2.j.ratings.every(r=>r.rating>=800));
   check('weekly recurrence auto-created next contest',
     srv._test.db.contests.some(c=>c.startAt===rc.startAt+7*24*3600*1000&&c.id!==rid));
 
