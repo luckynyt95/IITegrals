@@ -126,3 +126,5 @@ DESIGN.md              scoring, leaderboards, engagement, architecture
 - **Admin claim race**: rules make the first claim win; two simultaneous
   claims could both pass the pre-check — verify `admins` after claiming.
 - Demo mode is single-browser: bots, not people; clearing site data wipes it.
+
+<!-- v2.0.1 deploy -->
