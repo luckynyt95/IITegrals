@@ -26,6 +26,8 @@ function stubStore() {
     submitAnswer: async () => {},
     startContest: async () => {},
     advance: async () => {},
+    cancelContest: async () => {},
+    deleteContest: async () => {},
     getDaily: async () => ({ date: '', questions: [], myScore: 0, leaderboard: [], done: false }),
     submitDaily: async () => ({ score: 0, correct: 0 }),
     getLeaderboards: async () => ({ weekly: [], monthly: [], league: [] }),
@@ -249,7 +251,7 @@ export default function App() {
         <span className="logo-mark small-mark" aria-hidden="true">∫</span>
         <p>
           IITegrals — live integration battles at IIT Bombay.
-          600 base + up to 400 speed + streak bonus. Fastest finger wins.
+          Every correct answer scores: 600 base + up to 400 speed bonus + streak bonus. Faster answers earn more.
         </p>
       </footer>
     </div>

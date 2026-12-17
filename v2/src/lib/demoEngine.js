@@ -39,7 +39,7 @@ const storage = {
 };
 const K = { users: 'iitegrals2.users', session: 'iitegrals2.session',
   contests: 'iitegrals2.contests', used: 'iitegrals2.usedIds',
-  daily: 'iitegrals2.daily', leagueBots: 'iitegrals2.leagueBots' };
+  daily: 'iitegrals2.daily', leagueBots: 'iitegrals2.leagueBots', seeded: 'iitegrals2.seeded' };
 
 // ---------- helpers ----------
 const uid = () => 'u_' + Math.random().toString(36).slice(2, 10);
@@ -266,6 +266,7 @@ export function createDemoStore() {
   // Advance phases whose timers expired; apply due bot answers.
   // Returns true if anything changed.
   function tick(c, now = Date.now()) {
+    if (c.status === 'cancelled' || c.phase === 'cancelled') return false;
     let changed = false;
     if (c.phase === 'question') {
       const elapsed = now - c.questionStartedAt;
@@ -333,7 +334,8 @@ export function createDemoStore() {
 
   function seedDemoContest() {
     const contests = loadContests();
-    if (!contests.length) {
+    if (!contests.length && !storage.get(K.seeded)) {
+      storage.set(K.seeded, true);
       contests.push({
         id: 'demo-' + uid(), title: 'Friday Night Integrals (Demo)',
         startsAt: Date.now() + 5 * 60_000, status: 'lobby', demo: true,
@@ -396,7 +398,7 @@ export function createDemoStore() {
     async listContests() {
       return seedDemoContest().map(c => ({
         id: c.id, title: c.title, startsAt: c.startsAt, status: c.status,
-        players: c.players.length,
+        phase: c.phase, demo: !!c.demo, players: c.players.length,
       }));
     },
     async joinContest(id) {
@@ -404,6 +406,7 @@ export function createDemoStore() {
       const contests = loadContests();
       const c = contests.find(x => x.id === id);
       if (!c) throw new Error('Contest not found.');
+      if (c.status === 'cancelled') throw new Error('This battle was cancelled.');
       if (!c.players.some(p => p.uid === user.uid)) {
         c.players.push({
           uid: user.uid, name: user.name, team: user.team, isBot: false,
@@ -448,7 +451,7 @@ export function createDemoStore() {
     async startContest(id) {
       const contests = loadContests();
       const c = contests.find(x => x.id === id);
-      if (!c || c.phase !== 'lobby') return false;
+      if (!c || c.phase !== 'lobby' || c.status === 'cancelled') return false;
       c.status = 'live'; c.round = 1; c.questionIndex = 0;
       drawRound(c, 1);
       startQuestion(c, Date.now());
@@ -458,9 +461,24 @@ export function createDemoStore() {
     async advance(id) { // force next phase (admin skip / timer expiry)
       const contests = loadContests();
       const c = contests.find(x => x.id === id);
-      if (!c || !c.phaseEndsAt) return false;
+      if (!c || !c.phaseEndsAt || c.status === 'cancelled') return false;
       c.phaseEndsAt = Date.now() - 1;
       tick(c);
+      saveContests(contests);
+      return true;
+    },
+    async cancelContest(id) {
+      const contests = loadContests();
+      const c = contests.find(x => x.id === id);
+      if (!c || c.status === 'finished') return false;
+      c.status = 'cancelled'; c.phase = 'cancelled'; c.cancelledAt = Date.now();
+      c.phaseEndsAt = null; c.current = null; c.reveal = null;
+      saveContests(contests);
+      return true;
+    },
+    async deleteContest(id) {
+      const contests = loadContests().filter(x => x.id !== id);
+      storage.set(K.seeded, true); // don't resurrect the seed demo contest
       saveContests(contests);
       return true;
     },

@@ -107,8 +107,9 @@ function FastestPopup({ fastest }) {
   if (!top.length) return null;
   const medals = ['🥇', '🥈', '🥉'];
   return (
-    <div className="fastest card" role="status" aria-label="Fastest fingers this question">
-      <h3>⚡ Fastest fingers</h3>
+    <div className="fastest card" role="status" aria-label="Fastest correct answers this question">
+      <h3>⚡ Fastest correct answers</h3>
+      <p className="muted fastest-note">Everyone correct scored points — these three were quickest.</p>
       <div className="fastest-row">
         {top.map((f, i) => (
           <div key={`${f.name}-${i}`} className={`fastest-item place-${i + 1}`} style={{ animationDelay: `${150 + i * 220}ms` }}>
@@ -192,7 +193,8 @@ export default function Live({ store, user, contestId, go }) {
 
   const players = useMemo(() => byRank(state?.players || []), [state]);
   const me = players.find((p) => p.uid === user?.uid) || null;
-  const phase = state?.phase || (state?.status === 'finished' ? 'podium' : 'lobby');
+  const phase = state?.status === 'cancelled' ? 'cancelled'
+    : state?.phase || (state?.status === 'finished' ? 'podium' : 'lobby');
   const round = state?.round || 1;
   const question = state?.question || null;
   const qKey = question ? `${round}-${state?.questionIndex}-${question.id}` : '';
@@ -213,7 +215,7 @@ export default function Live({ store, user, contestId, go }) {
   // store that advances itself always wins; this rescues a stalled phase.
   useEffect(() => {
     const endsAt = phase === 'question' ? state?.questionEndsAt : state?.phaseEndsAt ?? state?.breakEndsAt;
-    if (!endsAt || phase === 'lobby' || phase === 'podium') return;
+    if (!endsAt || phase === 'lobby' || phase === 'podium' || phase === 'cancelled') return;
     if (now < endsAt + 2500) return;
     const key = `${phase}-${round}-${state?.questionIndex}-${endsAt}`;
     if (advanceKeyRef.current === key) return;
@@ -247,7 +249,7 @@ export default function Live({ store, user, contestId, go }) {
     return <main className="page"><ErrorNote error={error} /><Spinner label="Joining the arena…" /></main>;
   }
 
-  const spectating = phase !== 'podium' && phase !== 'lobby' && (!me || me.alive === false);
+  const spectating = phase !== 'podium' && phase !== 'lobby' && phase !== 'cancelled' && (!me || me.alive === false);
   const topScore = players[0]?.score || 0;
   const topOnePctScore = players[Math.max(0, Math.ceil(players.length * 0.01) - 1)]?.score ?? topScore;
   const vsFrac = topOnePctScore > 0 ? Math.min(1, (me?.score || 0) / topOnePctScore) : 0;
@@ -286,6 +288,15 @@ export default function Live({ store, user, contestId, go }) {
         </div>
       )}
 
+      {phase === 'cancelled' && (
+        <section className="lobby-wait card">
+          <div className="pulse-integral" aria-hidden="true">∫</div>
+          <h2>This battle was cancelled</h2>
+          <p className="muted">The host cancelled this contest. No points were awarded — head back to the lobby for the next battle.</p>
+          <button className="btn btn-primary btn-lg" onClick={() => go('lobby')}>← Back to lobby</button>
+        </section>
+      )}
+
       {phase === 'lobby' && (
         <section className="lobby-wait card">
           <div className="pulse-integral" aria-hidden="true">∫</div>
@@ -293,7 +304,7 @@ export default function Live({ store, user, contestId, go }) {
           <p className="muted">
             {state.phaseEndsAt && state.phaseEndsAt > now
               ? `Battle starts in ${countdownText(state.phaseEndsAt - now)}`
-              : 'The host will start the battle. 90 seconds per question — fastest finger wins.'}
+              : 'The host will start the battle. 90 seconds per question — every correct answer scores, faster answers earn more.'}
           </p>
           <div className="lobby-players">
             {players.map((p) => (

@@ -6,6 +6,7 @@ const STATUS = {
   live: { label: 'LIVE', cls: 'st-live' },
   break: { label: 'On break', cls: 'st-break' },
   finished: { label: 'Finished', cls: 'st-done' },
+  cancelled: { label: 'Cancelled', cls: 'st-done' },
 };
 
 export default function Lobby({ store, user, go }) {
@@ -39,7 +40,9 @@ export default function Lobby({ store, user, go }) {
     }
   }
 
-  const sorted = [...(contests || [])].sort((a, b) => {
+  const sorted = [...(contests || [])]
+    .filter((c) => c.status !== 'cancelled')
+    .sort((a, b) => {
     const rank = (c) => (c.status === 'live' ? 0 : c.status === 'finished' ? 2 : 1);
     return rank(a) - rank(b) || (a.startsAt || 0) - (b.startsAt || 0);
   });
@@ -50,7 +53,7 @@ export default function Lobby({ store, user, go }) {
         <div>
           <p className="eyebrow">LIVE BATTLES</p>
           <h1>Contest lobby</h1>
-          <p className="muted">Round 1 open to all → top 16 → top 8 final. 90 seconds a question.</p>
+          <p className="muted">Round 1 open to all → top 16 → top 8 final. 90 seconds a question. Every correct answer scores — faster answers earn more.</p>
         </div>
         <button className="btn btn-ghost" onClick={load}>↻ Refresh</button>
       </header>

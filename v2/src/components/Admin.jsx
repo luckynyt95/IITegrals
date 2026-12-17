@@ -145,14 +145,32 @@ export default function Admin({ store, user, go }) {
               </div>
               <div className="admin-actions">
                 <button className="btn btn-ghost btn-sm" onClick={() => go('live', { contestId: c.id })}>Open</button>
-                <button className="btn btn-primary btn-sm" disabled={busy === `start-${c.id}` || c.status === 'live' || c.status === 'finished'}
+                <button className="btn btn-primary btn-sm" disabled={busy === `start-${c.id}` || c.status === 'live' || c.status === 'finished' || c.status === 'cancelled'}
                   onClick={() => act(`start-${c.id}`, () => store.startContest(c.id), 'Battle started!')}>
                   ▶ Start
                 </button>
-                <button className="btn btn-ghost btn-sm" disabled={busy === `adv-${c.id}` || c.status === 'finished'}
+                <button className="btn btn-ghost btn-sm" disabled={busy === `adv-${c.id}` || c.status === 'finished' || c.status === 'cancelled'}
                   onClick={() => act(`adv-${c.id}`, () => store.advance(c.id), 'Advanced to next phase.')}>
                   ⏭ Advance
                 </button>
+                {c.status !== 'finished' && c.status !== 'cancelled' && (
+                  <button className="btn btn-danger btn-sm" disabled={busy === `cancel-${c.id}`}
+                    onClick={() => {
+                      if (!window.confirm(`Cancel "${c.title || 'this battle'}"? Players in it will see it as cancelled and no points will be awarded.`)) return;
+                      act(`cancel-${c.id}`, () => store.cancelContest(c.id), 'Battle cancelled.');
+                    }}>
+                    ✕ Cancel battle
+                  </button>
+                )}
+                {(c.status === 'cancelled' || c.status === 'finished') && (
+                  <button className="btn btn-danger btn-sm" disabled={busy === `del-${c.id}`}
+                    onClick={() => {
+                      if (!window.confirm(`Remove "${c.title || 'this battle'}" from the list permanently?`)) return;
+                      act(`del-${c.id}`, () => store.deleteContest(c.id), 'Battle removed.');
+                    }}>
+                    🗑 Remove
+                  </button>
+                )}
               </div>
             </div>
           ))}

@@ -188,6 +188,7 @@ p { margin: 0; }
   box-shadow: 0 10px 28px rgba(236, 72, 153, 0.38);
 }
 .btn-ghost { background: transparent; border: 1px solid var(--border); }
+.btn-danger { background: rgba(251, 77, 109, 0.13); border: 1px solid rgba(251, 77, 109, 0.55); color: var(--danger-text); }
 .btn-lg { padding: 15px 30px; font-size: 1.08rem; border-radius: 16px; }
 .btn-sm { padding: 8px 15px; font-size: 0.9rem; border-radius: 11px; }
 .btn-block { width: 100%; }
@@ -446,7 +447,8 @@ button.next-contest:hover { transform: translateY(-3px); }
 .trick span { font-size: 1.35rem; animation: floaty 2.6s ease-in-out infinite; }
 
 .fastest { text-align: center; background: linear-gradient(150deg, rgba(245,158,11,0.17), rgba(236,72,153,0.12), var(--card)); animation: pop-in 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
-.fastest h3 { font-size: 1.3rem; margin-bottom: 16px; }
+.fastest h3 { font-size: 1.3rem; margin-bottom: 4px; }
+.fastest-note { margin: 0 0 14px; font-size: 0.92rem; }
 .fastest-row { display: flex; justify-content: center; gap: clamp(12px, 5vw, 44px); flex-wrap: wrap; }
 .fastest-item { display: grid; justify-items: center; gap: 4px; animation: fastest-in 0.6s cubic-bezier(0.2, 1.7, 0.4, 1) both; }
 .fastest-item .medal { font-size: 1.7rem; }

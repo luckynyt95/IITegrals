@@ -175,7 +175,8 @@ function createFirebaseStore() {
           fsMod.collection(db, 'contests', d.id, 'players'));
         out.push({
           id: d.id, title: d.data().title, startsAt: d.data().startsAt,
-          status: d.data().status, players: players.data().count,
+          status: d.data().status, phase: d.data().phase, demo: !!d.data().demo,
+          players: players.data().count,
         });
       }
       return out;
@@ -183,6 +184,9 @@ function createFirebaseStore() {
     async joinContest(id) {
       if (!currentUser) throw new Error('Sign in first.');
       const { db, fsMod } = await fb();
+      const cSnap = await fsMod.getDoc(fsMod.doc(db, 'contests', id));
+      if (!cSnap.exists()) throw new Error('Contest not found.');
+      if (cSnap.data().status === 'cancelled') throw new Error('This battle was cancelled.');
       const ref = fsMod.doc(db, 'contests', id, 'players', currentUser.uid);
       const snap = await fsMod.getDoc(ref);
       if (!snap.exists()) {
@@ -255,7 +259,8 @@ function createFirebaseStore() {
       // Timer driver: any client may attempt; only admin writes succeed.
       const timer = setInterval(() => {
         if (contest?.phaseEndsAt && Date.now() >= contest.phaseEndsAt &&
-            contest.phase !== 'podium' && contest.phase !== 'lobby')
+            contest.status !== 'cancelled' &&
+            contest.phase !== 'podium' && contest.phase !== 'lobby' && contest.phase !== 'cancelled')
           store.advance(id, { auto: true }).catch(() => {});
       }, 1000);
       return () => { stopped = true; clearInterval(timer); unsubs.forEach(u => u()); };
@@ -302,7 +307,7 @@ function createFirebaseStore() {
     async startContest(id) {
       const { db, fsMod } = await fb();
       const snap = await fsMod.getDoc(fsMod.doc(db, 'contests', id));
-      if (!snap.exists() || snap.data().phase !== 'lobby') return false;
+      if (!snap.exists() || snap.data().phase !== 'lobby' || snap.data().status === 'cancelled') return false;
       const { questions, reused } = await drawAndRegister(id, 1);
       await fsMod.updateDoc(fsMod.doc(db, 'contests', id), { bankReused: reused });
       await setQuestionPhase(id, 1, 0, questions);
@@ -314,7 +319,7 @@ function createFirebaseStore() {
       const { db, fsMod } = await fb();
       const cRef = fsMod.doc(db, 'contests', id);
       const c = (await fsMod.getDoc(cRef)).data();
-      if (!c || c.phase === 'lobby' || c.phase === 'podium') return false;
+      if (!c || c.status === 'cancelled' || c.phase === 'cancelled' || c.phase === 'lobby' || c.phase === 'podium') return false;
       if (auto && (!c.phaseEndsAt || Date.now() < c.phaseEndsAt)) return false;
       const now = Date.now();
       const playersSnap = await fsMod.getDocs(fsMod.collection(db, 'contests', id, 'players'));
@@ -411,6 +416,26 @@ function createFirebaseStore() {
             { answered: false, correct: null, lastGain: 0 });
         await batch.commit();
       }
+    },
+
+    async cancelContest(id) {
+      const { db, fsMod } = await fb();
+      const ref = fsMod.doc(db, 'contests', id);
+      const snap = await fsMod.getDoc(ref);
+      if (!snap.exists() || snap.data().status === 'finished') return false;
+      await fsMod.updateDoc(ref, {
+        status: 'cancelled', phase: 'cancelled', cancelledAt: Date.now(),
+        phaseEndsAt: null, currentQuestion: null, reveal: null,
+      });
+      return true;
+    },
+    async deleteContest(id) {
+      const { db, fsMod } = await fb();
+      // Deletes the contest doc only; players/answers subcollections are
+      // orphaned in Firestore (invisible to the app). Acceptable for a
+      // friends' league; recursive delete needs a Cloud Function.
+      await fsMod.deleteDoc(fsMod.doc(db, 'contests', id));
+      return true;
     },
 
     async getDaily() {

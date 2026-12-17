@@ -44,7 +44,7 @@ export default function Landing({ store, user, go }) {
   }, [store]);
 
   const next = [...contests]
-    .filter((c) => c && c.status !== 'finished')
+    .filter((c) => c && c.status !== 'finished' && c.status !== 'cancelled')
     .sort((a, b) => (a.startsAt || 0) - (b.startsAt || 0))[0];
 
   const needAuth = (view) => (user ? go(view) : go('auth', { next: view }));
@@ -122,9 +122,11 @@ export default function Landing({ store, user, go }) {
           <div><b className="score-big">0</b><span>for a wrong answer. No negative marking — take the shot.</span></div>
         </div>
         <p className="scoring-note">
-          After every question: the <b>fastest fingers</b> are crowned, ranks jump live,
-          and you always see exactly how far you are from the player above you.
-          Earn <b>XP</b> and <b>coins</b> for your hostel in every mode.
+          <b>Every correct answer scores</b> — nobody is knocked out by someone else
+          answering first. Faster answers simply earn a bigger speed bonus.
+          After every question we highlight the three fastest correct answers,
+          ranks jump live, and you always see exactly how far you are from the
+          player above you. Earn <b>XP</b> and <b>coins</b> for your hostel in every mode.
         </p>
       </section>
 
@@ -135,7 +137,7 @@ export default function Landing({ store, user, go }) {
           <li><b>Round 2 — Semifinal.</b> 16 players, 10 tougher integrals. Top 8 survive.</li>
           <li><b>Round 3 — The Final.</b> 8 players, 5 brutal questions, one champion on the podium.</li>
         </ol>
-        <p className="scoring-note">Eliminated? You keep spectating live — questions, standings and fastest fingers included.</p>
+        <p className="scoring-note">Eliminated? You keep spectating live — questions, standings and fastest correct answers included.</p>
       </section>
     </main>
   );
