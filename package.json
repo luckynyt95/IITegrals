@@ -1,0 +1,11 @@
+{
+  "name": "iitegrals",
+  "version": "1.0.0",
+  "description": "IITegrals — live integration battles for IITians",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/test.js"
+  },
+  "engines": {"node": ">=18"}
+}
