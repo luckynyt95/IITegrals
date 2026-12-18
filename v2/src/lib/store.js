@@ -26,7 +26,7 @@
 import { hasFirebaseConfig, getFirebase } from './firebase.js';
 import { createDemoStore, drawQuestions, TEAMS, todayKey } from './demoEngine.js';
 import { QUESTIONS } from '../questions/bank.js';
-import { scoreAnswer, rankPlayers, coinsForRank, xpForContest } from './scoring.js';
+import { scoreAnswer, rankPlayers, coinsForRank, xpForContest, allEligibleAnswered } from './scoring.js';
 
 export { TEAMS };
 
@@ -55,6 +55,7 @@ function createFirebaseStore() {
   let fbPromise = null;
   const fb = () => (fbPromise ??= getFirebase());
   let currentUser = null; // {uid,name,email,team,xp,coins,isAdmin}
+  const advancing = new Set(); // contestId:phase:round:qIndex in flight (double-advance guard)
 
   async function loadProfile(uid) {
     const { db, fsMod } = await fb();
@@ -257,9 +258,17 @@ function createFirebaseStore() {
           }));
       }).catch(() => cb(null));
       // Timer driver: any client may attempt; only admin writes succeed.
+      // Early reveal: as soon as every eligible player has selected an
+      // option, advance to reveal (leaderboard popup) without waiting
+      // out the 90s — admin tab picks this up within ~1s of last answer.
       const timer = setInterval(() => {
-        if (contest?.phaseEndsAt && Date.now() >= contest.phaseEndsAt &&
-            contest.status !== 'cancelled' &&
+        if (!contest || contest.status === 'cancelled') return;
+        if (contest.phase === 'question' &&
+            allEligibleAnswered(players, players.filter(p => p.answered).map(p => p.uid))) {
+          store.advance(id, { auto: true, early: true }).catch(() => {});
+          return;
+        }
+        if (contest.phaseEndsAt && Date.now() >= contest.phaseEndsAt &&
             contest.phase !== 'podium' && contest.phase !== 'lobby' && contest.phase !== 'cancelled')
           store.advance(id, { auto: true }).catch(() => {});
       }, 1000);
@@ -301,6 +310,10 @@ function createFirebaseStore() {
       await fsMod.updateDoc(
         fsMod.doc(db, 'contests', contestId, 'players', currentUser.uid),
         { answered: true }).catch(() => {});
+      // If I was the last eligible player to select, pop the leaderboard
+      // now. Non-admin attempts are denied by rules; the admin tab's
+      // 1s driver catches the all-answered state instead.
+      store.advance(contestId, { auto: true, early: true }).catch(() => {});
       return true;
     },
 
@@ -315,12 +328,23 @@ function createFirebaseStore() {
     },
 
     // Force (admin) or timer-expired ({auto:true}) phase transition.
-    async advance(id, { auto = false } = {}) {
+    async advance(id, { auto = false, early = false } = {}) {
       const { db, fsMod } = await fb();
       const cRef = fsMod.doc(db, 'contests', id);
       const c = (await fsMod.getDoc(cRef)).data();
       if (!c || c.status === 'cancelled' || c.phase === 'cancelled' || c.phase === 'lobby' || c.phase === 'podium') return false;
-      if (auto && (!c.phaseEndsAt || Date.now() < c.phaseEndsAt)) return false;
+      if (auto && !early && (!c.phaseEndsAt || Date.now() < c.phaseEndsAt)) return false;
+      if (early && c.phase !== 'question') return false;
+      const advanceKey = `${id}:${c.phase}:${c.round}:${c.questionIndex}`;
+      if (advancing.has(advanceKey)) return false;
+      advancing.add(advanceKey);
+      try {
+        return await advanceInner();
+      } finally {
+        advancing.delete(advanceKey);
+      }
+
+      async function advanceInner() {
       const now = Date.now();
       const playersSnap = await fsMod.getDocs(fsMod.collection(db, 'contests', id, 'players'));
       const players = playersSnap.docs.map(d => d.data());
@@ -333,6 +357,9 @@ function createFirebaseStore() {
           fsMod.where('round', '==', c.round),
           fsMod.where('questionIndex', '==', c.questionIndex)));
         const answers = new Map(ansSnap.docs.map(d => [d.data().uid, d.data()]));
+        // Early reveal only when truly everyone eligible has selected.
+        if (early && !allEligibleAnswered(players, answers)) return false;
+        const prevRanks = new Map(rankPlayers(players).map(p => [p.uid, p.rank]));
         const batch = fsMod.writeBatch(db);
         const fastest = [];
         const updated = players.map(p => {
@@ -357,6 +384,7 @@ function createFirebaseStore() {
         fastest.sort((x, y) => x.timeMs - y.timeMs);
         const standings = rankPlayers(updated).map(p => ({
           uid: p.uid, name: p.name, team: p.team, score: p.score, rank: p.rank,
+          prevRank: prevRanks.get(p.uid) ?? p.rank,
           streak: p.streak, lastGain: p.lastGain, alive: p.alive !== false,
           percentile: p.percentile,
         }));
@@ -408,6 +436,7 @@ function createFirebaseStore() {
         return true;
       }
       return false;
+      }
 
       async function resetAnswered(contestId, ps) {
         const batch = fsMod.writeBatch(db);

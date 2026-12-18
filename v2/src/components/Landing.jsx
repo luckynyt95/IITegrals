@@ -124,7 +124,7 @@ export default function Landing({ store, user, go }) {
         <p className="scoring-note">
           <b>Every correct answer scores</b> — nobody is knocked out by someone else
           answering first. Faster answers simply earn more points.
-          After every question we highlight the three fastest correct answers,
+          Leaderboard pops up as soon as everyone has answered — no waiting out the clock. We highlight the three fastest correct answers,
           ranks jump live, and you always see exactly how far you are from the
           player above you. Earn <b>XP</b> and <b>coins</b> for your hostel in every mode.
         </p>

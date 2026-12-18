@@ -8,7 +8,7 @@
 // they are not plaintext in localStorage. This is NOT secure and must never
 // be used for real accounts — Firebase mode handles real auth.
 import { QUESTIONS } from '../questions/bank.js';
-import { scoreAnswer, rankPlayers, coinsForRank, xpForContest } from './scoring.js';
+import { scoreAnswer, rankPlayers, coinsForRank, xpForContest, allEligibleAnswered } from './scoring.js';
 
 export const TEAMS = [
   'Hostel 1', 'Hostel 2', 'Hostel 3', 'Hostel 4', 'Hostel 5', 'Hostel 6',
@@ -204,7 +204,9 @@ export function createDemoStore() {
   }
 
   function revealQuestion(c, now) {
+    if (c.phase !== 'question') return; // double-advance guard
     const q = c.current;
+    const prevRanks = new Map(rankedPlayers(c).map(p => [p.uid, p.rank]));
     const fastest = [];
     for (const p of c.players) {
       if (!p.alive) { p.correct = null; p.lastGain = 0; continue; }
@@ -226,6 +228,7 @@ export function createDemoStore() {
       answer: q.answer, trick: q.trick || '', fastest: fastest.slice(0, 5),
       standings: rankedPlayers(c).map(p => ({
         uid: p.uid, name: p.name, team: p.team, score: p.score, rank: p.rank,
+        prevRank: prevRanks.get(p.uid) ?? p.rank,
         streak: p.streak, lastGain: p.lastGain, alive: p.alive, percentile: p.percentile,
       })),
     };
@@ -278,6 +281,12 @@ export function createDemoStore() {
           changed = true;
         }
       }
+    }
+    // Early reveal: everyone eligible has selected -> leaderboard pops
+    // up now, no waiting out the question timer.
+    if (c.phase === 'question' && allEligibleAnswered(c.players, c.answers)) {
+      revealQuestion(c, now);
+      changed = true;
     }
     let guard = 0;
     while (c.phaseEndsAt && now >= c.phaseEndsAt && guard++ < 10) {
@@ -445,6 +454,7 @@ export function createDemoStore() {
         timeMs: Math.min(Date.now() - c.questionStartedAt, Q_MS),
       };
       p.answered = true;
+      tick(c); // last answer in -> early reveal + leaderboard popup
       saveContests(contests);
       return true;
     },

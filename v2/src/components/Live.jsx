@@ -124,6 +124,68 @@ function FastestPopup({ fastest }) {
   );
 }
 
+function LeaderboardPopup({ reveal, players, myUid, prevRanks, questionIndex, phaseEndsAt, now, onClose }) {
+  const ranked = byRank(players);
+  const top = (reveal?.fastest || []).slice(0, 3);
+  const medals = ['🥇', '🥈', '🥉'];
+  return (
+    <div className="lb-overlay" role="dialog" aria-modal="true" aria-label={`Leaderboard after question ${questionIndex + 1}`}>
+      <div className="lb-popup card">
+        <button className="lb-close" onClick={onClose} aria-label="Close leaderboard">✕</button>
+        <p className="eyebrow center">EVERYONE HAS ANSWERED</p>
+        <h2 className="lb-title">🏆 Leaderboard</h2>
+        <p className="lb-sub">
+          After Q{questionIndex + 1} · Answer: <b>{String(reveal?.answer ?? '—')}</b>
+          {phaseEndsAt > now && <span> · next question in {countdownText(phaseEndsAt - now)}</span>}
+        </p>
+        {top.length > 0 && (
+          <div className="lb-fastest">
+            <span className="lb-fastest-label">⚡ Fastest correct</span>
+            {top.map((f, i) => (
+              <span key={`${f.name}-${i}`} className="lb-fastest-item" style={{ animationDelay: `${200 + i * 180}ms` }}>
+                {medals[i]} {f.name} <small>{f.timeMs != null ? `${(f.timeMs / 1000).toFixed(1)}s` : ''}</small>
+              </span>
+            ))}
+          </div>
+        )}
+        <ol className="standings lb-standings">
+          {ranked.map((pl, i) => {
+            const prev = pl.prevRank ?? prevRanks?.get(pl.uid);
+            const delta = prev != null && pl.rank != null ? prev - pl.rank : 0;
+            return (
+              <li key={pl.uid || i}
+                className={`standing-row lb-row${pl.uid === myUid ? ' me' : ''}${pl.alive === false ? ' out' : ''}`}
+                style={{ animationDelay: `${120 + Math.min(i, 16) * 70}ms` }}>
+                <span className={`rank-chip r${pl.rank <= 3 ? pl.rank : 'x'}`}>{pl.rank ?? i + 1}</span>
+                <Avatar name={pl.name} size={34} />
+                <span className="board-name">
+                  <b>{pl.name || 'Player'}{pl.uid === myUid ? ' (you)' : ''}</b>
+                  <small>{pl.team || ''}{pl.alive === false ? ' · eliminated' : ''}{(pl.streak || 0) >= 2 ? ` · 🔥×${pl.streak}` : ''}</small>
+                </span>
+                {delta !== 0 && (
+                  <span className={`rank-delta ${delta > 0 ? 'up' : 'down'}`}>
+                    {delta > 0 ? `▲ ${delta}` : `▼ ${Math.abs(delta)}`}
+                  </span>
+                )}
+                {pl.lastGain != null && (
+                  <span className={`gain ${pl.lastGain > 0 ? 'pos' : 'zero'}`}>
+                    {pl.lastGain > 0 ? `+${fmt(pl.lastGain)}` : '+0'}
+                  </span>
+                )}
+                <b className="board-score">{fmt(pl.score)}</b>
+              </li>
+            );
+          })}
+        </ol>
+        {reveal?.trick && (
+          <div className="trick lb-trick"><span aria-hidden="true">💡</span><p><b>The trick:</b> {reveal.trick}</p></div>
+        )}
+        <button className="btn btn-ghost btn-sm lb-dismiss" onClick={onClose}>Close — standings stay below</button>
+      </div>
+    </div>
+  );
+}
+
 function Podium({ podium, players, myUid, go }) {
   const top = (podium?.length ? podium : byRank(players).slice(0, 3)).slice(0, 3);
   const order = [top[1], top[0], top[2]].filter(Boolean); // 2nd, 1st, 3rd visual order
@@ -176,6 +238,7 @@ export default function Live({ store, user, contestId, go }) {
   const [error, setError] = useState(null);
   const [picked, setPicked] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [dismissedPopupKey, setDismissedPopupKey] = useState('');
   const prevRanksRef = useRef(new Map());
   const advanceKeyRef = useRef('');
   const now = useNow(200);
@@ -256,6 +319,10 @@ export default function Live({ store, user, contestId, go }) {
   const nudge = nudgeFor(me, players);
   const reveal = state.reveal || null;
   const revealPlayers = reveal?.standings?.length ? reveal.standings : players;
+  const eligiblePlayers = players.filter((p) => p.alive !== false);
+  const answeredCount = eligiblePlayers.filter((p) => p.answered).length;
+  const popupKey = phase === 'reveal' ? `${round}-${state.questionIndex}` : '';
+  const showPopup = phase === 'reveal' && reveal && dismissedPopupKey !== popupKey;
 
   return (
     <main className="page live-page">
@@ -304,7 +371,7 @@ export default function Live({ store, user, contestId, go }) {
           <p className="muted">
             {state.phaseEndsAt && state.phaseEndsAt > now
               ? `Battle starts in ${countdownText(state.phaseEndsAt - now)}`
-              : 'The host will start the battle. 90 seconds per question — every correct answer scores, faster answers earn more.'}
+              : 'The host will start the battle. 90 seconds per question — every correct answer scores, faster answers earn more. Leaderboard pops up as soon as everyone has answered.'}
           </p>
           <div className="lobby-players">
             {players.map((p) => (
@@ -386,7 +453,7 @@ export default function Live({ store, user, contestId, go }) {
               {phase === 'question' && (
                 <p className="question-hint">
                   {spectating ? 'Spectating — options are locked.'
-                    : answered ? 'Answer locked. Standings update at reveal…'
+                    : answered ? `Answer locked ✓ · ${answeredCount}/${eligiblePlayers.length} answered — leaderboard pops up as soon as everyone has answered.`
                     : '200 base + up to 800 speed bonus = 1,000 max. Full bonus ≤10s. Wrong = 0.'}
                 </p>
               )}
@@ -465,6 +532,19 @@ export default function Live({ store, user, contestId, go }) {
 
       {phase === 'podium' && (
         <Podium podium={state.podium} players={players} myUid={user?.uid} go={go} />
+      )}
+
+      {showPopup && (
+        <LeaderboardPopup
+          reveal={reveal}
+          players={revealPlayers}
+          myUid={user?.uid}
+          prevRanks={prevRanksRef.current}
+          questionIndex={state.questionIndex ?? 0}
+          phaseEndsAt={state.phaseEndsAt}
+          now={now}
+          onClose={() => setDismissedPopupKey(popupKey)}
+        />
       )}
     </main>
   );

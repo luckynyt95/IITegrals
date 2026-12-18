@@ -1,6 +1,6 @@
 // Run: npm test   (node tests/test-logic.mjs)
 import assert from 'node:assert/strict';
-import { scoreAnswer, rankPlayers, coinsForRank, nudgeFor } from '../src/lib/scoring.js';
+import { scoreAnswer, rankPlayers, coinsForRank, nudgeFor, allEligibleAnswered } from '../src/lib/scoring.js';
 
 let n = 0;
 const eq = (a, b, msg) => { assert.deepEqual(a, b, msg); n++; console.log('ok -', msg); };
@@ -76,5 +76,16 @@ ranked = rankPlayers([P('me', { score: 1000 }), P('above', { score: 1015 }), P('
 eq(nudgeFor(ranked.find(p => p.uid === 'me'), ranked), '15 points away from Rank #2!', 'nudge shows gap to rank above');
 eq(nudgeFor(ranked[0], ranked), "You're leading by 985 points!", 'leader nudge');
 eq(nudgeFor({ uid: 'me' }, ranked), '15 points away from Rank #2!', 'nudge resolves player by uid');
+
+
+// --- allEligibleAnswered (early reveal trigger) ---
+const alive = (...uids) => uids.map(uid => ({ uid, alive: true }));
+eq(allEligibleAnswered(alive('a', 'b'), { a: {}, b: {} }), true, 'all eligible answered -> early reveal');
+eq(allEligibleAnswered(alive('a', 'b'), { a: {} }), false, 'one pending -> no early reveal');
+eq(allEligibleAnswered([{ uid: 'a', alive: true }, { uid: 'b', alive: false }], { a: {} }), true, 'eliminated players do not block reveal');
+eq(allEligibleAnswered([], {}), false, 'no eligible players -> no reveal');
+eq(allEligibleAnswered(alive('a'), new Set(['a'])), true, 'Set of uids accepted');
+eq(allEligibleAnswered(alive('a', 'b'), ['a', 'b']), true, 'array of uids accepted');
+eq(allEligibleAnswered(alive('a'), null), false, 'no answers -> no reveal');
 
 console.log(`\nAll ${n} assertions passed.`);

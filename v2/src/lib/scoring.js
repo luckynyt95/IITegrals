@@ -61,6 +61,26 @@ export function rankPlayers(players = []) {
   }));
 }
 
+/**
+ * True when every eligible (alive) player has answered the current
+ * question — the early-reveal trigger: the leaderboard pops up as soon
+ * as everyone has selected an option instead of waiting out the timer.
+ * `answered` may be a Set/Map of uids, an answers object keyed by uid,
+ * or an array of uids / answer records with `uid`.
+ */
+export function allEligibleAnswered(players = [], answered) {
+  const eligible = (players || []).filter(p => p && p.alive !== false);
+  if (!eligible.length) return false;
+  let has;
+  if (!answered) has = () => false;
+  else if (answered instanceof Set || answered instanceof Map) has = uid => answered.has(uid);
+  else if (Array.isArray(answered)) {
+    const set = new Set(answered.map(a => (a && typeof a === 'object' ? a.uid : a)));
+    has = uid => set.has(uid);
+  } else has = uid => Object.prototype.hasOwnProperty.call(answered, uid);
+  return eligible.every(p => has(p.uid));
+}
+
 /** Coins by final rank. Participation 50 for everyone else who played. */
 export function coinsForRank(rank) {
   if (!rank || rank < 1) return 0;
