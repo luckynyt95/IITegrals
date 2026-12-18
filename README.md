@@ -1,14 +1,21 @@
 # IITegrals v2
 
 Live integration battles for IIT Bombay — Vedantu WAVE-style synchronous
-quiz: same question, same 90-second clock, leaderboard after every question,
+quiz: same question, same 90-second clock, leaderboard popup after every
+question (the question ends as soon as everyone has selected — early
+reveal, no waiting out the timer),
 elimination cuts (unlimited → top 16 → top 8 → podium), plus a daily
 challenge, weekly/monthly XP boards, a hostel team league, and practice.
-No rating, no badges. Design rationale: [DESIGN.md](DESIGN.md).
+No rating, no badges.
+
+**Live:** https://ii-tegrals.vercel.app
+
+Design rationale: [DESIGN.md](v2/DESIGN.md).
 
 ## Run it (demo mode, zero setup)
 
 ```bash
+cd v2
 npm install
 npm run dev
 ```
@@ -49,12 +56,12 @@ npm run build   # production build
 3. **Build → Firestore Database → Create database** (production mode, pick a
    region near India, e.g. `asia-south1`).
 4. **Project settings → Your apps → Web (`</>`)** → register app → copy the
-   `firebaseConfig` values into `.env.local` (see `.env.example`):
+   `firebaseConfig` values into `v2/.env.local` (see `v2/.env.example`):
    `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`,
    `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`,
    `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`.
 5. Deploy the security rules: Firestore → **Rules** tab → paste
-   [`firestore.rules`](firestore.rules) → Publish. (Or with the Firebase CLI:
+   [ `v2/firestore.rules`](v2/firestore.rules) → Publish. (Or with the Firebase CLI:
    `firebase deploy --only firestore:rules`.)
 6. `npm run dev` — with the env vars present the store switches to Firebase
    mode automatically (`store.mode === 'firebase'`).
@@ -70,8 +77,8 @@ delete any extras if two people raced the claim.
 
 ## Deploy (Vercel)
 
-1. Push the repo to GitHub, import it in Vercel (framework preset: Vite;
-   build `npm run build`, output `dist`). `vercel.json` already rewrites all
+1. Push the repo to GitHub, import it in Vercel with root directory `v2` (framework preset: Vite;
+   build `npm run build`, output `dist`). `v2/vercel.json` already rewrites all
    routes to `index.html` for the SPA.
 2. Add the six `VITE_FIREBASE_*` variables in Vercel → Settings →
    Environment Variables (or omit them to deploy the demo).
@@ -80,7 +87,7 @@ delete any extras if two people raced the claim.
 
 ## Question uniqueness
 
-`src/questions/bank.js` exports `QUESTIONS` (`{id, form, family, difficulty,
+`v2/src/questions/bank.js` exports `QUESTIONS` (`{id, form, family, difficulty,
 latex, plain, answer, options, trick, f, a, b}`). Contest draws skip ids in
 the used registry (`usedQuestions/{qid}` in Firestore, `localStorage` in
 demo), prefer difficulty 2–3 in R1/R2 and 1–2 in R3, and shuffle option
@@ -94,24 +101,25 @@ phase (`question` has no `answer`; it appears only in `reveal`).
 ## Project layout
 
 ```
-src/lib/scoring.js     pure scoring/ranking/coins/nudges (tested)
-src/lib/store.js       createStore() facade: Firebase mode + demo switch
-src/lib/demoEngine.js  demo mode engine (bots, localStorage)
-src/lib/firebase.js    lazy Firebase bootstrap (dynamic import)
-src/questions/bank.js  question bank
-src/App.jsx, src/components/, src/styles.css   UI
-tests/test-logic.mjs   npm test
-firestore.rules        security rules (read the comments inside)
-DESIGN.md              scoring, leaderboards, engagement, architecture
+v2/src/lib/scoring.js     pure scoring/ranking/coins/nudges (tested)
+v2/src/lib/store.js       createStore() facade: Firebase mode + demo switch
+v2/src/lib/demoEngine.js  demo mode engine (bots, localStorage)
+v2/src/lib/firebase.js    lazy Firebase bootstrap (dynamic import)
+v2/src/questions/bank.js  question bank
+v2/src/App.jsx, src/components/, src/styles.css   UI
+v2/tests/test-logic.mjs   npm test
+v2/firestore.rules        security rules (read the comments inside)
+v2/DESIGN.md              scoring, leaderboards, engagement, architecture
 ```
 
-`index.html` must contain `<div id="root"></div>` and
+`v2/index.html` must contain `<div id="root"></div>` and
 `<script type="module" src="/src/main.jsx"></script>`.
 
 ## Known limitations (honest list)
 
-- **Firebase mode is best-effort and untested against a live project.** It
-  builds and is logically coherent; expect a debugging pass on first real use.
+- **Live Firebase project in use** (Auth + Firestore, asia-south1) behind
+  https://ii-tegrals.vercel.app. The full multi-player flow still needs a
+  real contest with friends to be battle-tested end to end.
 - **The admin's tab drives live contests.** Phase advancement is attempted by
   any client when a timer expires, but rules only let admins write contest
   state — keep the admin tab open during a contest. A Cloud Function

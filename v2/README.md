@@ -1,10 +1,16 @@
 # IITegrals v2
 
 Live integration battles for IIT Bombay — Vedantu WAVE-style synchronous
-quiz: same question, same 90-second clock, leaderboard after every question,
+quiz: same question, same 90-second clock, leaderboard popup after every
+question (the question ends as soon as everyone has selected — early
+reveal, no waiting out the timer),
 elimination cuts (unlimited → top 16 → top 8 → podium), plus a daily
 challenge, weekly/monthly XP boards, a hostel team league, and practice.
-No rating, no badges. Design rationale: [DESIGN.md](DESIGN.md).
+No rating, no badges.
+
+**Live:** https://ii-tegrals.vercel.app
+
+Design rationale: [DESIGN.md](DESIGN.md).
 
 ## Run it (demo mode, zero setup)
 
@@ -110,8 +116,9 @@ DESIGN.md              scoring, leaderboards, engagement, architecture
 
 ## Known limitations (honest list)
 
-- **Firebase mode is best-effort and untested against a live project.** It
-  builds and is logically coherent; expect a debugging pass on first real use.
+- **Live Firebase project in use** (Auth + Firestore, asia-south1) behind
+  https://ii-tegrals.vercel.app. The full multi-player flow still needs a
+  real contest with friends to be battle-tested end to end.
 - **The admin's tab drives live contests.** Phase advancement is attempted by
   any client when a timer expires, but rules only let admins write contest
   state — keep the admin tab open during a contest. A Cloud Function

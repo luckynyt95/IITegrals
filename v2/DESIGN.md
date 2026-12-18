@@ -85,7 +85,7 @@ should be able to find a board where they are *close to someone*.
 
 | Tier | Board | Window | What it rewards |
 |---|---|---|---|
-| Micro | **Fastest-finger** (per question, in reveal) | 90s | Raw recognition speed — top 5 correct by time, shown with ms and points gained |
+| Micro | **Fastest correct** (per question, in reveal) | 90s | Raw recognition speed — top 3 correct by time, shown with ms and points gained. Every correct answer scores; this only highlights the fastest |
 | Micro | **Live standings** (after every question) | one contest | Rank, percentile, streak flame, gap-to-next-rank nudge |
 | Daily | **Daily challenge** | 24h | Showing up; same 10 questions for everyone, date-seeded |
 | Weekly | **Weekly XP** | Mon–Sun | Habit; resets so a first-year can beat a fourth-year this week |
@@ -123,8 +123,11 @@ shaped to feed — every field below exists in the contest state.)
 - **Lock-in feedback**: `myPick` confirms your tap instantly; no changing
   answers (server-side create-only), so commitment is real.
 - **Reveal moment**: `reveal.{answer, trick, fastest, standings}` — correct
-  answer, the one-line trick ("King property: x → a+b−x…"), fastest-finger
-  top 5, and the reshuffled standings, in one beat. The trick line is the
+  answer, the one-line trick ("King property: x → a+b−x…"), fastest
+  correct top 3, and the reshuffled standings, in one beat — shown as a
+  leaderboard popup overlay over the live screen. The question ends as
+  soon as every eligible player has selected (early reveal, no waiting
+  out the 90s timer), and the popup appears at that moment. The trick line is the
   learning payload; it turns a loss into "oh, that's the move."
 - **Streak flame**: `streak`/`maxStreak` per player; a visible streak makes
   the next question personal.
@@ -195,7 +198,7 @@ for everyone that day) and don't consume the contest pool.
   "players": [
     { "uid": "u_ronnie", "name": "Ronnie", "team": "Hostel 5", "score": 8420,
       "xp": 842, "streak": 4, "maxStreak": 5, "rank": 1, "alive": true,
-      "answered": true, "correct": true, "lastGain": 950,
+      "answered": true, "correct": true, "lastGain": 1000,
       "totalTimeMs": 213000, "percentile": 100 },
     { "uid": "u_aarav", "name": "Aarav S.", "team": "Hostel 2", "score": 8405,
       "xp": 841, "streak": 2, "maxStreak": 6, "rank": 2, "alive": true,
@@ -205,9 +208,9 @@ for everyone that day) and don't consume the contest pool.
   "reveal": {
     "answer": 1,
     "trick": "King x->2-x: the two forms sum to 1, so 2I = 2, I = 1.",
-    "fastest": [ { "name": "Ronnie", "timeMs": 4200, "gain": 950 } ],
+    "fastest": [ { "name": "Ronnie", "timeMs": 4200, "gain": 1000 } ],
     "standings": [ { "uid": "u_ronnie", "name": "Ronnie", "team": "Hostel 5",
-                     "score": 6420, "rank": 1, "streak": 4, "lastGain": 950,
+                     "score": 6420, "rank": 1, "streak": 4, "lastGain": 1000,
                      "alive": true, "percentile": 100 } ]
   },
   "podium": null

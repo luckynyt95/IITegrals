@@ -63,8 +63,8 @@ export default function Landing({ store, user, go }) {
           <span className="grad-text">90 seconds. No mercy.</span>
         </h1>
         <p className="hero-sub">
-          Battle your batchmates live, question by question. Fastest correct finger
-          takes the points, streaks catch fire, and only the sharpest survive to the podium.
+          Battle your batchmates live, question by question. Every correct answer
+          scores — faster earns more. Streaks catch fire, and only the sharpest survive to the podium.
         </p>
         <div className="hero-tex" aria-hidden="true">
           <Tex latex={'\\int_0^{\\pi/2} \\ln(\\sin x)\\,dx = ?'} plain="∫₀^(π/2) ln(sin x) dx = ?" />
