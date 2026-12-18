@@ -1,129 +1,130 @@
-# ∫ IITegrals — Live Integration Battles
+# IITegrals v2
 
-Weekly live integration contests for IITians. Tough definite integrals,
-integer answers, 90 seconds each, 4 options, one locked pick.
+Live integration battles for IIT Bombay — Vedantu WAVE-style synchronous
+quiz: same question, same 90-second clock, leaderboard after every question,
+elimination cuts (unlimited → top 16 → top 8 → podium), plus a daily
+challenge, weekly/monthly XP boards, a hostel team league, and practice.
+No rating, no badges. Design rationale: [DESIGN.md](DESIGN.md).
 
-**Format:** Round 1 — unlimited players, 10 questions → top 16.
-5-minute break. Round 2 — 10 questions → top 8. 5-minute break.
-Round 3 — 5 manipulative questions → podium (top 3). Top 30 gain rating;
-losses start only after rank 30.
-Leaderboard is shown after every question (reveal phase with answer + solution sketch).
-
-**Scoring:** correct in ≤10s = 100 points; then `max(20, round(100 − (t−10)))`
-(so 50s = 60, 90s = 20). Wrong pick or no pick = 0. Ties break by lower total
-answer time, then earlier join.
-
-**Ratings (Codeforces-style):** everyone starts at 1200 (Newbie). Rating
-delta is **one smooth monotonic curve by final rank** — log-interpolated
-(in log(rank)) through anchors, no bands, no jumps (biggest step 16 between
-1st and 2nd, then 1–3 per rank):
-
-| Rank | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 12 | 16 | 20 | 24 | 30 | 31 | 40 | 60 | 100 | 200 | 500+ |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Δ | +80 | +64 | +52 | +43 | +36 | +30 | +25 | +21 | +14 | +10 | +7 | +5 | +2 | −1 | −8 | −16 | −24 | −32 | −40 |
-
-In between, e.g. 9th +19, 10th +17, 14th +12, 18th +8, 28th +3, 35th −4,
-50th −12, 80th −21, 150th −29. Top 30 always gain, rank 31+ always loses
-(in a field of 30 or fewer, nobody loses). A small field-strength adjustment
-— `clamp(round((avgOpponentRating − playerRating)/25), −10, +10)` using
-pre-contest ratings — is added, so beating a stronger field gains more and
-losing to one costs less; sign is clamped (rank ≤30 delta ≥ +1, rank >30
-delta ≤ −1). Rating floor is **800** (a loss at the floor is softened).
-Demo and practice never change rating.
-Badges: Newbie <1300 (grey), Pupil 1300+ (green),
-Specialist 1500+ (cyan), Expert 1700+ (blue), Candidate Master 1900+ (violet),
-Master 2100+ (orange), Grandmaster 2400+ (red).
-
-## How questions stay fresh (and correct)
-
-`lib/questions.js` is a **parametric template engine with 43 families**:
-King property/symmetry, Feynman parameter, Beta/Gamma, Wallis, series
-expansion, substitution disguises, odd/even, partial fractions, trig
-identities, log integrals, Gaussian moments, Dirichlet/Frullani, Chebyshev,
-residue-style trig integrals, and more.
-
-For every question slot the engine:
-
-1. Picks a family (varied within a round; Round 3 prefers manipulative-but-easier families).
-2. Draws random parameters from a seeded RNG (seed = contest id + start time + randomness).
-3. **Numerically verifies** the integral with tanh–sinh (double-exponential)
-   quadrature — which handles endpoint singularities (ln x, 1/√x) and infinite
-   limits — and rejects/regenerates if the numeric value does not match the
-   claimed integer answer.
-4. Hashes template + parameters + LaTeX; the hash is stored forever in
-   `usedHashes`, so **no question ever repeats** in a later contest.
-5. Builds 3 plausible integer distractors, shuffles the 4 options, and stores
-   a 1–3 line solution sketch shown only in the reveal phase.
-
-The correct answer is never sent to the browser before the reveal; picks are
-validated server-side against phase, eligibility, and one-pick locking.
-
-`engine/question_engine.cpp` is a dependency-free C++17 CLI mirroring the core
-families with the same numerical verification, for offline auditing:
+## Run it (demo mode, zero setup)
 
 ```bash
-g++ -O2 -std=c++17 -o question_engine engine/question_engine.cpp
-./question_engine 42 200   # seed, count -> prints verified questions
+npm install
+npm run dev
 ```
 
-## Run locally
+With no Firebase env vars the app runs in **demo mode**: accounts, XP/coins
+and contests live in `localStorage`, and live contests run against 24 bots
+with shortened timers (question 15s / reveal 6s / break 10s; scoring still
+uses real elapsed time, so speed bonuses are generous). Sign up — the first
+demo user is admin — join the seeded demo contest, start it, play the full
+R1 → R2 → R3 → podium flow. Demo passwords are stored with a trivial hash
+(not plaintext, **not secure** — demo only, never reuse a real password).
 
 ```bash
-node server.js          # http://localhost:3000  (Node >= 18, zero dependencies)
-npm test                # 36 checks: generator, scoring, full 20-player contest, ratings
+npm test        # scoring/ranking unit tests (tests/test-logic.mjs)
+npm run build   # production build
 ```
 
-State persists to `data/db.json` (users, ratings, contests, used-question
-hashes). Passwords are scrypt-hashed; sessions are HttpOnly cookies.
+## Modes & scoring (summary)
 
-**Admin:** the first registered user is admin (or set `ADMIN_USERNAME`).
-Admin creates/schedules contests, can start one in 15 seconds, and can enable
-**demo mode** (12s questions, 4s reveals, 8s breaks, optional bot players,
-no rating changes) to test the full flow with friends before a real battle.
+- **Live**: R1 10Q unlimited entrants → top 16 → 5-min break → R2 10Q →
+  top 8 → break → R3 5Q → podium. 90s/question.
+- **Daily**: 10 date-seeded questions (same for everyone), async, daily board.
+- **Weekly / monthly XP** leaderboards; **team league** = sum of each
+  hostel/team's top-5 members' weekly XP. **Practice**: solo questions.
+- **Score**: correct = 200 base + up to 800 speed bonus = 1000 max per
+  question (full bonus within 10s, bonus smoothly smaller after, 0 at 90s;
+  totals 11s = 990, 50s = 600, 90s = 200). Wrong/none = 0, streak resets,
+  streaks add no points. Never negative. Ties: total time → max streak →
+  accuracy → join order.
+- **Coins**: 1000/700/500/300 (4–8)/150 (9–16)/50 participation.
+  XP = score/10 + coins.
 
-**Weekly recurrence:** when a rated contest finishes, next week's contest is
-auto-created at the same weekday/time with fresh questions. Admin can cancel
-any scheduled contest via the API (`POST /api/contests/:id/cancel`).
+## Firebase setup (real multiplayer)
 
-**Practice mode** (`#/practice`) serves endless solo questions from the same
-generator with a 90s timer; it never affects rating or contest question history.
+1. [Firebase Console](https://console.firebase.google.com) → **Add project**
+   (e.g. `iitegrals`). Analytics optional.
+2. **Build → Authentication → Get started → Email/Password → Enable.**
+3. **Build → Firestore Database → Create database** (production mode, pick a
+   region near India, e.g. `asia-south1`).
+4. **Project settings → Your apps → Web (`</>`)** → register app → copy the
+   `firebaseConfig` values into `.env.local` (see `.env.example`):
+   `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`,
+   `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`,
+   `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`.
+5. Deploy the security rules: Firestore → **Rules** tab → paste
+   [`firestore.rules`](firestore.rules) → Publish. (Or with the Firebase CLI:
+   `firebase deploy --only firestore:rules`.)
+6. `npm run dev` — with the env vars present the store switches to Firebase
+   mode automatically (`store.mode === 'firebase'`).
 
-## Deploy on Vercel
+### First run: claim admin
 
-The repo is deploy-ready: `api/index.js` is the serverless entry and
-`vercel.json` routes everything to it (static files are bundled via
-`includeFiles`).
+Sign up with your own account first, then use the app's **claim admin**
+action (`store.claimAdminIfNone()`). It works exactly once: it creates
+`admins/{your uid}` and flips `setup/state.adminClaimed` in the same batch,
+which the rules enforce. After that, only admins can create/start/advance
+contests. Check the `admins` collection in the console after claiming and
+delete any extras if two people raced the claim.
 
-1. Import the project into Vercel (framework preset: Other; no build command).
-2. Create a **Vercel Blob** store and connect it to the project — this sets
-   `BLOB_READ_WRITE_TOKEN`. With that env var present, the whole app state is
-   persisted as one JSON blob (`iitegrals-db.json`) with in-memory cache +
-   write-through, so signups/ratings/contests survive serverless restarts.
-3. Optionally set `ADMIN_USERNAME` to Ronnie's username so admin rights do not
-   depend on signup order. **Important:** sign up with that username first,
-   before sharing the link.
-4. Deploy, open the site, sign up, create a demo contest with bots to verify,
-   then schedule the first real weekly battle.
+## Deploy (Vercel)
 
-### Known limitations
+1. Push the repo to GitHub, import it in Vercel (framework preset: Vite;
+   build `npm run build`, output `dist`). `vercel.json` already rewrites all
+   routes to `index.html` for the SPA.
+2. Add the six `VITE_FIREBASE_*` variables in Vercel → Settings →
+   Environment Variables (or omit them to deploy the demo).
+3. In Firebase Console → Authentication → Settings → **Authorized domains**,
+   add your Vercel domain, or sign-in will be blocked.
 
-- **Blob concurrency:** state is a single JSON blob; two serverless instances
-  writing at the exact same moment can overwrite each other (last write wins).
-  Fine for a friends-scale weekly contest (one contest at a time, 1s polling);
-  if it grows to hundreds of simultaneous players, move state to Postgres/KV.
-- Contest timing is server-authoritative and derived from timestamps, so all
-  clients stay in sync via 1-second polling — no websockets needed.
-- Joining closes when Round 1 starts; latecomers can spectate.
-- Demo contests never change ratings.
+## Question uniqueness
+
+`src/questions/bank.js` exports `QUESTIONS` (`{id, form, family, difficulty,
+latex, plain, answer, options, trick, f, a, b}`). Contest draws skip ids in
+the used registry (`usedQuestions/{qid}` in Firestore, `localStorage` in
+demo), prefer difficulty 2–3 in R1/R2 and 1–2 in R3, and shuffle option
+order per draw. Drawn ids are registered immediately, so a question never
+repeats across contests until the bank is exhausted; then oldest-used are
+reused and the contest state sets `bankReused: true`. Daily questions are
+date-seeded and don't consume the contest pool; practice prefers unused
+questions. The contest state never exposes the answer before the reveal
+phase (`question` has no `answer`; it appears only in `reveal`).
 
 ## Project layout
 
 ```
-server.js                 auth, contest engine, ratings, API, static hosting
-lib/questions.js          43-family parametric question engine + verification
-public/                   index.html, app.js (SPA), style.css — KaTeX via CDN, plain-text fallback
-api/index.js              Vercel serverless entry
-engine/question_engine.cpp  C++17 offline question verifier
-tests/test.js             full test suite (node tests/test.js)
-data/db.json              local state (created at runtime; not in git)
+src/lib/scoring.js     pure scoring/ranking/coins/nudges (tested)
+src/lib/store.js       createStore() facade: Firebase mode + demo switch
+src/lib/demoEngine.js  demo mode engine (bots, localStorage)
+src/lib/firebase.js    lazy Firebase bootstrap (dynamic import)
+src/questions/bank.js  question bank
+src/App.jsx, src/components/, src/styles.css   UI
+tests/test-logic.mjs   npm test
+firestore.rules        security rules (read the comments inside)
+DESIGN.md              scoring, leaderboards, engagement, architecture
 ```
+
+`index.html` must contain `<div id="root"></div>` and
+`<script type="module" src="/src/main.jsx"></script>`.
+
+## Known limitations (honest list)
+
+- **Firebase mode is best-effort and untested against a live project.** It
+  builds and is logically coherent; expect a debugging pass on first real use.
+- **The admin's tab drives live contests.** Phase advancement is attempted by
+  any client when a timer expires, but rules only let admins write contest
+  state — keep the admin tab open during a contest. A Cloud Function
+  (scheduled/on-write) is the production fix.
+- **Answers ship in the JS bundle** (the question bank is client-side), so a
+  determined cheater can inspect them; contest state itself never reveals
+  the answer early, and answer docs are create-only. Move the bank
+  server-side before prize contests.
+- **Player score docs are own-writable** (needed to join); a cheater could
+  inflate their own score doc. Same fix as above: server-side scoring.
+- **Weekly/monthly XP don't auto-reset in Firebase mode** (demo mode resets
+  by period key). Reset `xpWeekly`/`xpMonthly` with a scheduled Cloud
+  Function or a manual admin job each week/month.
+- **Admin claim race**: rules make the first claim win; two simultaneous
+  claims could both pass the pre-check — verify `admins` after claiming.
+- Demo mode is single-browser: bots, not people; clearing site data wipes it.
